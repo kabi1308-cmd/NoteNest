@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteNest - Student Notes Sharing</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .role-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .role-tabs button {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #51458c;
+            border-radius: 8px;
+            background: white;
+            color: #51458c;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .role-tabs button.active {
+            background: #51458c;
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="logo">NoteNest</div>
+        <p class="tagline">Your Knowledge Sharing Platform</p>
+
+        <div class="form-box">
+
+            <!-- Role Selection -->
+            <div class="role-tabs">
+
+                <button id="studentRole" class="active"
+                    onclick="showStudent()">
+                    Student
+                </button>
+
+                <button id="adminRole"
+                    onclick="showAdmin()">
+                    Admin
+                </button>
+
+            </div>
+
+            <!-- Student Login and Register -->
+            <div id="studentSection">
+
+                <div class="tabs">
+                    <button id="loginTab" class="active"
+                        onclick="showLogin()">Login</button>
+
+                    <button id="registerTab"
+                        onclick="showRegister()">Register</button>
+                </div>
+
+                <form id="loginForm">
+                    <h2>Welcome Back!</h2>
+                    <p>Login to access your study materials</p>
+
+                    <input type="email" id="loginEmail"
+                        placeholder="Email Address" required>
+
+                    <input type="password" id="loginPassword"
+                        placeholder="Password" required>
+
+                    <button type="submit" class="submit-btn">
+                        Student Login
+                    </button>
+                </form>
+
+                <form id="registerForm" style="display:none;">
+                    <h2>Create Account</h2>
+                    <p>Join the NoteNest community</p>
+
+                    <input type="text" id="name"
+                        placeholder="Full Name" required>
+
+                    <input type="email" id="email"
+                        placeholder="Email Address" required>
+
+                    <input type="password" id="password"
+                        placeholder="Password" required>
+
+                    <input type="text" id="department"
+                        placeholder="Department" required>
+
+                    <input type="number" id="semester"
+                        placeholder="Semester" min="1" max="8" required>
+
+                    <button type="submit" class="submit-btn">
+                        Create Account
+                    </button>
+                </form>
+
+            </div>
+
+            <p id="message"></p>
+
+        </div>
+
+        <p class="footer">
+            © 2026 NoteNest | Share Knowledge, Grow Together
+        </p>
+
+    </div>
+
+    <script src="script.js"></script>
+
+    <script>
+        function showStudent() {
+
+            document.getElementById("studentSection").style.display = "block";
+
+            document.getElementById("studentRole").classList.add("active");
+            document.getElementById("adminRole").classList.remove("active");
+
+            document.getElementById("message").textContent = "";
+        }
+
+        function showAdmin() {
+
+            window.location.href = "admin-login.html";
+
+        }
+    </script>
+
+</body>
+</html>

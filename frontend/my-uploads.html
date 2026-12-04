@@ -1,0 +1,391 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteNest - My Uploads</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .my-uploads-main {
+            padding: 30px;
+            width: 100%;
+        }
+
+        .uploads-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .uploads-header h1 {
+            color: #263d70;
+        }
+
+        .uploads-header p {
+            color: #64748b;
+            margin-top: 8px;
+        }
+
+        .back-btn {
+            background: #344f91;
+            color: white;
+            text-decoration: none;
+            padding: 11px 18px;
+            border-radius: 8px;
+        }
+
+        .upload-summary {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+            margin-bottom: 25px;
+        }
+
+        .upload-summary h2 {
+            color: #263d70;
+            font-size: 28px;
+        }
+
+        .upload-summary p {
+            color: #64748b;
+            margin-top: 5px;
+        }
+
+        .my-notes-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        .my-note-card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+
+        .note-icon {
+            font-size: 32px;
+            margin-bottom: 12px;
+        }
+
+        .my-note-card h3 {
+            color: #263d70;
+            margin-bottom: 12px;
+            overflow-wrap: anywhere;
+        }
+
+        .my-note-card p {
+            color: #64748b;
+            margin: 8px 0;
+            overflow-wrap: anywhere;
+        }
+
+        .download-btn {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 10px 16px;
+            background: #344f91;
+            color: white;
+            text-decoration: none;
+            border-radius: 7px;
+        }
+
+        .download-btn:hover {
+            background: #263d70;
+        }
+
+        .uploads-message {
+            color: #64748b;
+            margin: 20px 0;
+        }
+
+        .retry-btn {
+            background: #344f91;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 7px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        @media(max-width: 600px) {
+            .my-uploads-main {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body class="dashboard-body">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <h2 class="sidebar-logo">NoteNest</h2>
+
+        <p class="menu-title">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-item">
+            🏠 Dashboard
+        </a>
+
+        <a href="upload.html" class="menu-item">
+            📤 Upload Notes
+        </a>
+
+        <a href="dashboard.html#searchNotes" class="menu-item">
+            🔍 Search Notes
+        </a>
+
+        <a href="my-uploads.html" class="menu-item active">
+            📚 My Uploads
+        </a>
+
+        <a href="syllabus.html" class="menu-item">
+            📊 Syllabus Tracker
+        </a>
+
+        <a href="request-notes.html" class="menu-item">
+            💬 Missing Notes
+        </a>
+
+        <a href="#" class="menu-item">
+            🔖 Bookmarks
+        </a>
+
+        <button class="logout-btn" onclick="logout()">
+            Logout
+        </button>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-main my-uploads-main">
+
+        <header class="uploads-header">
+
+            <div>
+                <h1>📚 My Uploads</h1>
+                <p>View and download all your uploaded study materials.</p>
+            </div>
+
+            <a href="dashboard.html" class="back-btn">
+                ← Back to Dashboard
+            </a>
+
+        </header>
+
+        <!-- UPLOAD SUMMARY -->
+        <section class="upload-summary">
+
+            <h2 id="totalNotes">0</h2>
+
+            <p>Total Notes Uploaded</p>
+
+        </section>
+
+        <h2 class="section-heading">Your Uploaded Notes</h2>
+
+        <p id="uploadsMessage" class="uploads-message">
+            Loading your notes...
+        </p>
+
+        <div
+            class="my-notes-container"
+            id="myNotesContainer">
+        </div>
+
+    </main>
+
+<script>
+
+const API_URL = "http://localhost:8000/api";
+
+const email = sessionStorage.getItem("studentEmail");
+
+// LOGOUT
+function logout() {
+
+    sessionStorage.clear();
+
+    window.location.href = "index.html";
+
+}
+
+// CREATE NOTE CARD
+function createMyNoteCard(note) {
+
+    const card = document.createElement("div");
+
+    card.className = "my-note-card";
+
+    const icon = document.createElement("div");
+
+    icon.className = "note-icon";
+
+    icon.textContent = "📄";
+
+    const title = document.createElement("h3");
+
+    title.textContent = note.title || "Untitled Note";
+
+    const subject = document.createElement("p");
+
+    subject.textContent =
+        "Subject: " + (note.subject || "-");
+
+    const unit = document.createElement("p");
+
+    unit.textContent =
+        "Unit: " + (note.unitNumber ?? "-");
+
+    const date = document.createElement("p");
+
+    date.textContent =
+        "Uploaded: " + (note.uploadedAt || "-");
+
+    const download = document.createElement("a");
+
+    download.className = "download-btn";
+
+    download.textContent = "⬇ Download PDF";
+
+    download.href =
+        API_URL + "/download?id=" +
+        encodeURIComponent(note.noteId);
+
+    card.appendChild(icon);
+    card.appendChild(title);
+    card.appendChild(subject);
+    card.appendChild(unit);
+    card.appendChild(date);
+    card.appendChild(download);
+
+    return card;
+
+}
+
+// LOAD MY UPLOADS
+async function loadMyUploads() {
+
+    const container =
+        document.getElementById("myNotesContainer");
+
+    const message =
+        document.getElementById("uploadsMessage");
+
+    const total =
+        document.getElementById("totalNotes");
+
+    if (!email) {
+
+        message.textContent =
+            "Please login to view your uploads.";
+
+        total.textContent = "0";
+
+        return;
+
+    }
+
+    message.textContent = "Loading your notes...";
+
+    container.replaceChildren();
+
+    try {
+
+        const response = await fetch(
+
+            API_URL + "/my-uploads?email=" +
+            encodeURIComponent(email)
+
+        );
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Server returned status " + response.status
+            );
+
+        }
+
+        const notes = await response.json();
+
+        if (!Array.isArray(notes)) {
+
+            throw new Error("Invalid server response");
+
+        }
+
+        total.textContent = notes.length;
+
+        container.replaceChildren();
+
+        if (notes.length === 0) {
+
+            message.textContent =
+                "No Notes Uploaded Yet! Upload your first PDF.";
+
+            return;
+
+        }
+
+        message.textContent =
+            notes.length + " notes uploaded successfully.";
+
+        notes.forEach(note => {
+
+            container.appendChild(
+                createMyNoteCard(note)
+            );
+
+        });
+
+    } catch (error) {
+
+        console.error("My Uploads Error:", error);
+
+        total.textContent = "0";
+
+        message.textContent =
+            "Unable to load notes. Please check backend server connection.";
+
+        const retry = document.createElement("button");
+
+        retry.className = "retry-btn";
+
+        retry.textContent = "Try Again";
+
+        retry.onclick = loadMyUploads;
+
+        container.appendChild(retry);
+
+    }
+
+}
+
+// CHECK LOGIN AND LOAD
+if (!email) {
+
+    alert("Please login first");
+
+    window.location.href = "index.html";
+
+} else {
+
+    loadMyUploads();
+
+}
+
+</script>
+
+</body>
+</html>

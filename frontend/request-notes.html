@@ -1,0 +1,388 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteNest - Request Notes</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .request-container {
+            padding: 30px;
+        }
+
+        .request-card, .my-requests-card {
+            background: white;
+            padding: 28px;
+            border-radius: 14px;
+            max-width: 850px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            margin-bottom: 25px;
+        }
+
+        .request-card h2, .my-requests-card h2 {
+            color: #263d70;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .submit-btn {
+            background: #263d70;
+            color: white;
+            border: none;
+            padding: 13px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .submit-btn:hover {
+            background: #5145c8;
+        }
+
+        #message {
+            margin-top: 15px;
+            font-weight: 600;
+        }
+
+        .request-item {
+            border: 1px solid #e3e7ef;
+            border-left: 5px solid #263d70;
+            padding: 18px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            background: #fafbff;
+        }
+
+        .request-item h3 {
+            color: #263d70;
+            margin-bottom: 12px;
+        }
+
+        .request-item p {
+            margin: 7px 0;
+            color: #444;
+            overflow-wrap: anywhere;
+        }
+
+        .request-status {
+            display: inline-block;
+            background: #fff1cc;
+            color: #8a6100;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .request-date {
+            color: #777 !important;
+            font-size: 13px;
+        }
+
+        .empty-requests {
+            color: #777;
+            padding: 15px 0;
+        }
+
+        .refresh-btn {
+            background: #263d70;
+            color: white;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 7px;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+
+        @media(max-width: 768px) {
+            .request-container {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body class="dashboard-body">
+
+    <aside class="sidebar">
+        <h2 class="sidebar-logo">NoteNest</h2>
+        <p class="menu-title">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-item">🏠 Dashboard</a>
+        <a href="upload.html" class="menu-item">📤 Upload Notes</a>
+        <a href="dashboard.html#searchNotes" class="menu-item">🔍 Search Notes</a>
+        <a href="my-uploads.html" class="menu-item">📚 My Uploads</a>
+        <a href="syllabus.html" class="menu-item">📊 Syllabus Tracker</a>
+        <a href="request-notes.html" class="menu-item active">💬 Missing Notes</a>
+        <a href="#" class="menu-item">🔖 Bookmarks</a>
+
+        <button class="logout-btn" onclick="logout()">Logout</button>
+    </aside>
+
+    <main class="dashboard-main request-container">
+
+        <header class="dashboard-header">
+            <div>
+                <h1>Request Notes</h1>
+                <p>Request study materials that are not available in NoteNest.</p>
+            </div>
+        </header>
+
+        <!-- SUBMIT REQUEST -->
+        <div class="request-card">
+            <h2>💬 Submit Your Request</h2>
+
+            <form id="requestForm">
+
+                <div class="form-group">
+                    <label for="subject">Subject</label>
+                    <select id="subject" required>
+                        <option value="">Select Subject</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="unitNumber">Unit Number</label>
+                    <select id="unitNumber" required>
+                        <option value="">Select Unit</option>
+                        <option value="1">Unit 1</option>
+                        <option value="2">Unit 2</option>
+                        <option value="3">Unit 3</option>
+                        <option value="4">Unit 4</option>
+                        <option value="5">Unit 5</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="topic">Required Topic</label>
+                    <input type="text" id="topic"
+                           placeholder="Enter topic name"
+                           maxlength="200" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="description">Additional Description</label>
+                    <textarea id="description"
+                              placeholder="Explain what notes you need..."></textarea>
+                </div>
+
+                <button type="submit" class="submit-btn">
+                    Submit Request
+                </button>
+
+                <p id="message"></p>
+            </form>
+        </div>
+
+        <!-- MY REQUESTS -->
+        <div class="my-requests-card">
+            <h2>📋 My Requests</h2>
+
+            <button class="refresh-btn" onclick="loadMyRequests()">
+                ↻ Refresh Requests
+            </button>
+
+            <div id="requestsList">
+                <p class="empty-requests">Loading your requests...</p>
+            </div>
+        </div>
+
+    </main>
+
+<script>
+const API_URL = "http://localhost:8000/api";
+const email = sessionStorage.getItem("studentEmail");
+
+if (!email) {
+    alert("Please login first");
+    window.location.href = "index.html";
+}
+
+function logout() {
+    sessionStorage.clear();
+    window.location.href = "index.html";
+}
+
+// LOAD SUBJECTS
+async function loadSubjects() {
+    try {
+        const response = await fetch(API_URL + "/syllabus");
+
+        if (!response.ok) {
+            throw new Error("Unable to load subjects");
+        }
+
+        const subjects = await response.json();
+        const select = document.getElementById("subject");
+
+        subjects.forEach(subject => {
+            const option = document.createElement("option");
+            option.value = subject.subjectName;
+            option.textContent = subject.subjectName;
+            select.appendChild(option);
+        });
+
+    } catch (error) {
+        document.getElementById("message").style.color = "red";
+        document.getElementById("message").textContent =
+            "Unable to load subjects. Check backend server.";
+        console.error(error);
+    }
+}
+
+// LOAD STUDENT REQUESTS
+async function loadMyRequests() {
+    const container = document.getElementById("requestsList");
+
+    container.innerHTML =
+        '<p class="empty-requests">Loading your requests...</p>';
+
+    try {
+        const response = await fetch(
+            API_URL + "/my-requests?email=" + encodeURIComponent(email)
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Unable to load requests");
+        }
+
+        const requests = result.requests || [];
+
+        if (requests.length === 0) {
+            container.innerHTML =
+                '<p class="empty-requests">You have not submitted any requests yet.</p>';
+            return;
+        }
+
+        container.innerHTML = "";
+
+        requests.forEach(request => {
+            const item = document.createElement("div");
+            item.className = "request-item";
+
+            const heading = document.createElement("h3");
+            heading.textContent = request.topic || "Requested Topic";
+
+            const details = document.createElement("p");
+            details.textContent =
+                "Subject: " + request.subject +
+                " | Unit: " + request.unitNumber;
+
+            const description = document.createElement("p");
+            description.textContent =
+                "Description: " + (request.description || "No description");
+
+            const status = document.createElement("span");
+            status.className = "request-status";
+            status.textContent = "Status: " + (request.status || "Pending");
+
+            const date = document.createElement("p");
+            date.className = "request-date";
+            date.textContent =
+                "Requested on: " + (request.requestedAt || "Not available");
+
+            item.appendChild(heading);
+            item.appendChild(details);
+            item.appendChild(description);
+            item.appendChild(status);
+            item.appendChild(date);
+
+            container.appendChild(item);
+        });
+
+    } catch (error) {
+        container.innerHTML =
+            '<p style="color:red;">Unable to load requests. Please check backend.</p>';
+        console.error(error);
+    }
+}
+
+// SUBMIT REQUEST
+document.getElementById("requestForm")
+.addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const message = document.getElementById("message");
+    const submitButton = this.querySelector(".submit-btn");
+
+    message.style.color = "#263d70";
+    message.textContent = "Submitting...";
+    submitButton.disabled = true;
+
+    const requestData = {
+        email: email,
+        subject: document.getElementById("subject").value,
+        unitNumber: document.getElementById("unitNumber").value,
+        topic: document.getElementById("topic").value.trim(),
+        description: document.getElementById("description").value.trim()
+    };
+
+    try {
+        const response = await fetch(API_URL + "/notes/request", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(requestData)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Request failed");
+        }
+
+        message.style.color = "green";
+        message.textContent = "Request submitted successfully!";
+
+        this.reset();
+
+        // Refresh the list after successful submission
+        await loadMyRequests();
+
+    } catch (error) {
+        message.style.color = "red";
+        message.textContent = error.message;
+        console.error(error);
+    } finally {
+        submitButton.disabled = false;
+    }
+});
+
+// INITIAL LOAD
+if (email) {
+    loadSubjects();
+    loadMyRequests();
+}
+</script>
+
+</body>
+</html>

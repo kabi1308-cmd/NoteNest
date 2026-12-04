@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoteNest - Admin Login</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #101b35, #263d70, #51458c);
+    padding: 20px;
+}
+
+.login-box {
+    width: 100%;
+    max-width: 420px;
+    background: white;
+    padding: 40px 32px;
+    border-radius: 16px;
+    box-shadow: 0 15px 40px #00000035;
+}
+
+.logo {
+    text-align: center;
+    font-size: 35px;
+    margin-bottom: 10px;
+}
+
+h1 {
+    text-align: center;
+    color: #263d70;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #777;
+    margin-bottom: 30px;
+}
+
+label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: #263d70;
+}
+
+input {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    outline: none;
+    margin-bottom: 20px;
+    font-size: 15px;
+}
+
+input:focus {
+    border-color: #51458c;
+}
+
+button {
+    width: 100%;
+    padding: 13px;
+    background: linear-gradient(135deg, #263d70, #51458c);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+button:hover {
+    opacity: 0.9;
+}
+
+button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+#message {
+    text-align: center;
+    margin-top: 15px;
+    font-size: 14px;
+}
+
+.back {
+    display: block;
+    text-align: center;
+    margin-top: 22px;
+    color: #51458c;
+    text-decoration: none;
+    font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="login-box">
+
+    <div class="logo">🛡️</div>
+
+    <h1>Admin Login</h1>
+
+    <p class="subtitle">NoteNest Administration Portal</p>
+
+    <form id="adminForm">
+
+        <label for="username">Username</label>
+        <input
+            type="text"
+            id="username"
+            placeholder="Enter admin username"
+            autocomplete="username"
+            required
+        >
+
+        <label for="password">Password</label>
+        <input
+            type="password"
+            id="password"
+            placeholder="Enter admin password"
+            autocomplete="current-password"
+            required
+        >
+
+        <button type="submit" id="loginBtn">
+            Login as Admin
+        </button>
+
+    </form>
+
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <a href="index.html" class="back">
+        ← Back to Student Portal
+    </a>
+
+</div>
+
+<script>
+
+const API = "http://localhost:8000/api";
+
+// ADMIN LOGIN
+document.getElementById("adminForm").addEventListener(
+    "submit",
+    async function(event) {
+
+        event.preventDefault();
+
+        const username =
+            document.getElementById("username").value.trim();
+
+        const password =
+            document.getElementById("password").value;
+
+        const message =
+            document.getElementById("message");
+
+        const button =
+            document.getElementById("loginBtn");
+
+        if (!username || !password) {
+            message.style.color = "red";
+            message.textContent =
+                "Please enter username and password.";
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Checking...";
+
+        message.style.color = "#555";
+        message.textContent =
+            "Verifying admin credentials...";
+
+        try {
+
+            const response = await fetch(
+                API + "/admin/login",
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        username: username,
+                        password: password
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.message || "Invalid login details"
+                );
+            }
+
+            if (!data.token) {
+                throw new Error(
+                    "Server did not return an admin token"
+                );
+            }
+
+            // SAVE ADMIN TOKEN
+            sessionStorage.setItem(
+                "notenestAdminToken",
+                data.token
+            );
+
+            message.style.color = "green";
+            message.textContent = "Login successful!";
+
+            // OPEN ADMIN DASHBOARD
+            window.location.href = "admin-dashboard.html";
+
+        } catch(error) {
+
+            message.style.color = "red";
+
+            if (error instanceof TypeError) {
+                message.textContent =
+                    "Cannot connect to server. Check backend.";
+            } else {
+                message.textContent = error.message;
+            }
+
+        } finally {
+
+            button.disabled = false;
+            button.textContent = "Login as Admin";
+
+        }
+
+    }
+);
+
+</script>
+
+</body>
+</html>

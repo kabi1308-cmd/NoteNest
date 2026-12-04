@@ -1,0 +1,291 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteNest - My Bookmarks</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .bookmarks-section {
+            margin-top: 30px;
+        }
+
+        .bookmarks-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .bookmark-card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+
+        .bookmark-card h3 {
+            color: #263d70;
+            margin-bottom: 12px;
+        }
+
+        .bookmark-card p {
+            color: #64748b;
+            margin: 8px 0;
+            overflow-wrap: anywhere;
+        }
+
+        .bookmark-icon {
+            font-size: 30px;
+            margin-bottom: 12px;
+        }
+
+        .bookmark-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        .download-btn,
+        .remove-btn {
+            padding: 10px 14px;
+            border: none;
+            border-radius: 7px;
+            text-decoration: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .download-btn {
+            background: #344f91;
+            color: white;
+        }
+
+        .remove-btn {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .message {
+            margin-top: 20px;
+            color: #64748b;
+        }
+
+        .back-btn {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 10px 16px;
+            background: #344f91;
+            color: white;
+            text-decoration: none;
+            border-radius: 7px;
+        }
+    </style>
+</head>
+
+<body class="dashboard-body">
+
+    <aside class="sidebar">
+        <h2 class="sidebar-logo">NoteNest</h2>
+        <p class="menu-title">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-item">🏠 Dashboard</a>
+        <a href="upload.html" class="menu-item">📤 Upload Notes</a>
+        <a href="dashboard.html#searchNotes" class="menu-item">🔍 Search Notes</a>
+        <a href="my-uploads.html" class="menu-item">📚 My Uploads</a>
+        <a href="syllabus.html" class="menu-item">📊 Syllabus Tracker</a>
+        <a href="request-notes.html" class="menu-item">💬 Missing Notes</a>
+        <a href="bookmarks.html" class="menu-item active">🔖 Bookmarks</a>
+
+        <button class="logout-btn" onclick="logout()">Logout</button>
+    </aside>
+
+    <main class="dashboard-main">
+
+        <header class="dashboard-header">
+            <div>
+                <h1>My Bookmarks 🔖</h1>
+                <p>Your saved study materials in one place.</p>
+            </div>
+
+            <div class="profile">
+                <div class="avatar" id="profileAvatar">S</div>
+                <span id="studentName">Student</span>
+            </div>
+        </header>
+
+        <section class="welcome-card">
+            <h2>Saved Notes 📚</h2>
+            <p>Quickly access your bookmarked study materials.</p>
+        </section>
+
+        <a href="dashboard.html" class="back-btn">
+            ← Back to Dashboard
+        </a>
+
+        <section class="bookmarks-section">
+            <h2 class="section-heading">Your Bookmarked Notes</h2>
+
+            <p id="bookmarkMessage" class="message">
+                Loading bookmarks...
+            </p>
+
+            <div class="bookmarks-container" id="bookmarksContainer"></div>
+        </section>
+
+        <footer class="dashboard-footer">
+            © 2026 NoteNest | Share Knowledge, Grow Together
+        </footer>
+
+    </main>
+
+    <script>
+        const API_URL = "http://localhost:8000/api";
+
+        const name = sessionStorage.getItem("studentName");
+        const email = sessionStorage.getItem("studentEmail");
+
+        if (!name || !email) {
+            window.location.href = "index.html";
+        } else {
+            document.getElementById("studentName").textContent = name;
+
+            document.getElementById("profileAvatar").textContent =
+                name.charAt(0).toUpperCase();
+        }
+
+        function logout() {
+            sessionStorage.clear();
+            window.location.href = "index.html";
+        }
+
+        function createBookmarkCard(bookmark) {
+            const card = document.createElement("div");
+            card.className = "bookmark-card";
+
+            const icon = document.createElement("div");
+            icon.className = "bookmark-icon";
+            icon.textContent = "📄";
+
+            const title = document.createElement("h3");
+            title.textContent = bookmark.title || "Untitled Note";
+
+            const subject = document.createElement("p");
+            subject.textContent =
+                "Subject: " + (bookmark.subject || "-");
+
+            const unit = document.createElement("p");
+            unit.textContent =
+                "Unit: " + (bookmark.unitNumber ?? "-");
+
+            const actions = document.createElement("div");
+            actions.className = "bookmark-actions";
+
+            const download = document.createElement("a");
+            download.className = "download-btn";
+            download.textContent = "⬇ Download PDF";
+            download.href = API_URL + "/download?id=" +
+                encodeURIComponent(bookmark.noteId);
+
+            const remove = document.createElement("button");
+            remove.className = "remove-btn";
+            remove.textContent = "✖ Remove";
+            remove.onclick = () => removeBookmark(bookmark.noteId);
+
+            actions.append(download, remove);
+            card.append(icon, title, subject, unit, actions);
+
+            return card;
+        }
+
+        async function loadBookmarks() {
+            const container =
+                document.getElementById("bookmarksContainer");
+
+            const message =
+                document.getElementById("bookmarkMessage");
+
+            try {
+                const response = await fetch(
+                    API_URL + "/bookmarks?email=" +
+                    encodeURIComponent(email)
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(data.message || "Unable to load bookmarks");
+                }
+
+                container.replaceChildren();
+
+                const bookmarks = data.bookmarks || [];
+
+                if (bookmarks.length === 0) {
+                    message.textContent =
+                        "No bookmarks yet. Save some notes from your dashboard!";
+                    return;
+                }
+
+                message.textContent =
+                    bookmarks.length + " bookmarked notes found.";
+
+                bookmarks.forEach(bookmark => {
+                    container.appendChild(
+                        createBookmarkCard(bookmark)
+                    );
+                });
+
+            } catch (error) {
+                message.textContent =
+                    "Unable to load bookmarks. Please check your server.";
+
+                console.error("Bookmark Error:", error);
+            }
+        }
+
+        async function removeBookmark(noteId) {
+            if (!confirm("Are you sure you want to remove this bookmark?")) {
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    API_URL + "/bookmarks/remove",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/x-www-form-urlencoded"
+                        },
+                        body: new URLSearchParams({
+                            email: email,
+                            noteId: noteId
+                        })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(data.message || "Remove failed");
+                }
+
+                alert("Bookmark removed successfully!");
+                loadBookmarks();
+
+            } catch (error) {
+                alert("Unable to remove bookmark.");
+                console.error("Remove Bookmark Error:", error);
+            }
+        }
+
+        if (name && email) {
+            loadBookmarks();
+        }
+    </script>
+
+</body>
+</html>

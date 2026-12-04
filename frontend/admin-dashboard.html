@@ -1,0 +1,433 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoteNest - Admin Dashboard</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #f4f6fb;
+    color: #222;
+}
+
+header {
+    background: #172554;
+    color: white;
+    padding: 22px 7%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+header h2 {
+    font-size: 24px;
+}
+
+.logout {
+    background: #ef4444;
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.logout:hover {
+    background: #dc2626;
+}
+
+.container {
+    padding: 40px 7%;
+}
+
+.welcome {
+    margin-bottom: 30px;
+}
+
+.welcome h1 {
+    margin-bottom: 10px;
+    color: #172554;
+}
+
+.welcome p {
+    color: #64748b;
+}
+
+/* STATISTICS SECTION */
+
+.stats-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.stats-heading h2 {
+    color: #172554;
+}
+
+.refresh-btn {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 10px 17px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.refresh-btn:hover {
+    background: #1d4ed8;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 20px;
+    margin-bottom: 40px;
+}
+
+.stat-card {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.07);
+    border-left: 5px solid #2563eb;
+}
+
+.stat-card:nth-child(2) {
+    border-left-color: #8b5cf6;
+}
+
+.stat-card:nth-child(3) {
+    border-left-color: #f59e0b;
+}
+
+.stat-card:nth-child(4) {
+    border-left-color: #16a34a;
+}
+
+.stat-icon {
+    font-size: 28px;
+    margin-bottom: 15px;
+}
+
+.stat-card h3 {
+    color: #64748b;
+    font-size: 15px;
+    margin-bottom: 12px;
+}
+
+.stat-number {
+    font-size: 32px;
+    font-weight: bold;
+    color: #172554;
+}
+
+.stat-note {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 8px;
+}
+
+#statsMessage {
+    color: #64748b;
+    margin: 12px 0 25px;
+    font-size: 14px;
+}
+
+/* GENERAL CARDS */
+
+.section-heading {
+    color: #172554;
+    margin-bottom: 20px;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 22px;
+}
+
+.card {
+    background: white;
+    padding: 28px;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.07);
+}
+
+.card h3 {
+    margin-bottom: 12px;
+    color: #172554;
+}
+
+.card p {
+    color: #666;
+    line-height: 1.5;
+    margin-bottom: 20px;
+}
+
+.card button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 11px 18px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.card button:hover {
+    background: #1d4ed8;
+}
+
+@media (max-width: 600px) {
+    header {
+        padding: 18px 5%;
+    }
+
+    header h2 {
+        font-size: 19px;
+    }
+
+    .container {
+        padding: 28px 5%;
+    }
+
+    .stats-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    .stat-card {
+        padding: 17px;
+    }
+
+    .stat-number {
+        font-size: 26px;
+    }
+}
+
+@media (max-width: 380px) {
+    .stats-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>🛡️ NoteNest Admin</h2>
+    <button class="logout" onclick="logout()">Logout</button>
+</header>
+
+<div class="container">
+
+    <div class="welcome">
+        <h1>Welcome, Admin!</h1>
+        <p>Manage student activities and notes requests.</p>
+    </div>
+
+    <!-- STATISTICS -->
+
+    <div class="stats-heading">
+        <h2>📊 Dashboard Overview</h2>
+
+        <button class="refresh-btn" id="refreshBtn"
+                onclick="loadStatistics()">
+            ↻ Refresh Statistics
+        </button>
+    </div>
+
+    <div id="statsMessage">Loading dashboard statistics...</div>
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <div class="stat-icon">👨‍🎓</div>
+            <h3>Total Students</h3>
+            <div class="stat-number" id="totalStudents">--</div>
+            <div class="stat-note">Registered students</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">📚</div>
+            <h3>Total Notes</h3>
+            <div class="stat-number" id="totalNotes">--</div>
+            <div class="stat-note">Uploaded study materials</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">⏳</div>
+            <h3>Pending Requests</h3>
+            <div class="stat-number" id="pendingRequests">--</div>
+            <div class="stat-note">Requests awaiting action</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">✅</div>
+            <h3>Completed Requests</h3>
+            <div class="stat-number" id="completedRequests">--</div>
+            <div class="stat-note">Successfully completed</div>
+        </div>
+
+    </div>
+
+    <!-- EXISTING ADMIN OPTIONS -->
+
+    <h2 class="section-heading">Admin Activities</h2>
+
+    <div class="cards">
+
+        <div class="card">
+            <h3>📩 Student Notes Requests</h3>
+            <p>
+                View student requests and update their request status.
+            </p>
+
+            <button onclick="location.href='admin-requests.html'">
+                Manage Requests
+            </button>
+        </div>
+
+        <div class="card">
+            <h3>📚 Student Portal</h3>
+            <p>
+                Open the student portal and explore the NoteNest platform.
+            </p>
+
+            <button onclick="location.href='index.html'">
+                Open Student Portal
+            </button>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+// ==========================================
+// ADMIN AUTHENTICATION
+// ==========================================
+
+const token = sessionStorage.getItem("notenestAdminToken");
+
+if (!token) {
+    window.location.replace("admin-login.html");
+}
+
+// ==========================================
+// LOGOUT
+// ==========================================
+
+function logout() {
+    sessionStorage.removeItem("notenestAdminToken");
+    window.location.replace("admin-login.html");
+}
+
+// ==========================================
+// LOAD DASHBOARD STATISTICS
+// ==========================================
+
+async function loadStatistics() {
+
+    const refreshBtn = document.getElementById("refreshBtn");
+    const message = document.getElementById("statsMessage");
+
+    // Check admin token
+    const adminToken =
+        sessionStorage.getItem("notenestAdminToken");
+
+    if (!adminToken) {
+        window.location.replace("admin-login.html");
+        return;
+    }
+
+    refreshBtn.disabled = true;
+    refreshBtn.textContent = "Loading...";
+
+    message.textContent = "Loading latest statistics...";
+
+    try {
+
+        const response = await fetch(
+            "http://localhost:8000/api/admin/stats",
+            {
+                method: "GET",
+                headers: {
+                    "Authorization": "Bearer " + adminToken
+                }
+            }
+        );
+
+        // Session expired or unauthorized
+        if (response.status === 401 ||
+            response.status === 403) {
+
+            sessionStorage.removeItem("notenestAdminToken");
+            window.location.replace("admin-login.html");
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.message || "Unable to load statistics"
+            );
+        }
+
+        // Update dashboard values
+        document.getElementById("totalStudents").textContent =
+            data.totalStudents;
+
+        document.getElementById("totalNotes").textContent =
+            data.totalNotes;
+
+        document.getElementById("pendingRequests").textContent =
+            data.pendingRequests;
+
+        document.getElementById("completedRequests").textContent =
+            data.completedRequests;
+
+        message.textContent =
+            "Statistics updated successfully.";
+
+    } catch (error) {
+
+        console.error("Dashboard statistics error:", error);
+
+        message.textContent =
+            "Unable to load statistics. Please check the server and try again.";
+
+    } finally {
+
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "↻ Refresh Statistics";
+    }
+}
+
+// ==========================================
+// LOAD STATISTICS WHEN PAGE OPENS
+// ==========================================
+
+if (token) {
+    loadStatistics();
+}
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,436 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteNest - Syllabus Tracker</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .syllabus-container {
+            padding: 30px;
+        }
+
+        .syllabus-header {
+            margin-bottom: 25px;
+        }
+
+        /* TWO COLUMN SUBJECT LAYOUT */
+        #subjectsContainer {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 22px;
+            align-items: start;
+        }
+
+        .subject-card {
+            background: white;
+            color: #222;
+            padding: 22px;
+            border-radius: 14px;
+            margin-bottom: 0;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            min-width: 0;
+        }
+
+        .subject-card h3 {
+            margin-bottom: 12px;
+            color: #263d70;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 10px;
+            background: #e5e7eb;
+            border-radius: 20px;
+            margin: 12px 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: #5145c8;
+            transition: width 0.3s;
+        }
+
+        .unit-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .unit-item input {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .unit-item label {
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .unit-item.completed label {
+            text-decoration: line-through;
+            color: #888;
+        }
+
+        .overall-card {
+            background: #263d70;
+            color: white;
+            padding: 22px;
+            border-radius: 14px;
+            margin-bottom: 25px;
+        }
+
+        .overall-card .progress-track {
+            background: rgba(255,255,255,0.25);
+        }
+
+        .overall-card .progress-fill {
+            background: #8ff0bd;
+        }
+
+        .tracker-message {
+            padding: 15px;
+            color: #263d70;
+        }
+
+        @media (max-width: 768px) {
+            #subjectsContainer {
+                grid-template-columns: 1fr;
+            }
+
+            .syllabus-container {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body class="dashboard-body">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <h2 class="sidebar-logo">NoteNest</h2>
+        <p class="menu-title">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-item">
+            🏠 Dashboard
+        </a>
+
+        <a href="upload.html" class="menu-item">
+            📤 Upload Notes
+        </a>
+
+        <a href="dashboard.html#searchNotes" class="menu-item">
+            🔍 Search Notes
+        </a>
+
+        <a href="my-uploads.html" class="menu-item">
+            📚 My Uploads
+        </a>
+
+        <a href="syllabus.html" class="menu-item active">
+            📊 Syllabus Tracker
+        </a>
+
+        <a href="request-notes.html" class="menu-item">
+            💬 Missing Notes
+        </a>
+
+        <a href="#" class="menu-item">
+            🔖 Bookmarks
+        </a>
+
+        <button class="logout-btn" onclick="logout()">
+            Logout
+        </button>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content syllabus-container">
+
+        <div class="syllabus-header">
+            <h1>Syllabus Tracker</h1>
+            <p>Track your subject-wise syllabus completion.</p>
+        </div>
+
+        <!-- OVERALL PROGRESS -->
+        <div class="overall-card">
+
+            <h2>Overall Progress</h2>
+
+            <h1 id="overallPercentage">0%</h1>
+
+            <div class="progress-track">
+                <div class="progress-fill" id="overallBar"></div>
+            </div>
+
+            <p id="overallCount">0 / 25 Units Completed</p>
+
+        </div>
+
+        <!-- SUBJECTS -->
+        <div id="subjectsContainer">
+            <p class="tracker-message">Loading syllabus...</p>
+        </div>
+
+    </main>
+
+<script>
+const API_URL = "http://localhost:8000/api";
+const email = sessionStorage.getItem("studentEmail");
+
+if (!email) {
+    alert("Please login first");
+    window.location.href = "index.html";
+}
+
+let subjects = [];
+let completedUnits = new Set();
+
+// LOAD SYLLABUS
+async function loadSyllabus() {
+
+    try {
+
+        const [subjectResponse, progressResponse] = await Promise.all([
+
+            fetch(API_URL + "/syllabus"),
+
+            fetch(API_URL + "/syllabus/progress?email=" + encodeURIComponent(email))
+
+        ]);
+
+        if (!subjectResponse.ok || !progressResponse.ok) {
+            throw new Error("API request failed");
+        }
+
+        subjects = await subjectResponse.json();
+
+        const progressData = await progressResponse.json();
+
+        completedUnits = new Set(
+
+            progressData
+                .filter(item => item.completed === true)
+                .map(item => Number(item.unitId))
+
+        );
+
+        displaySubjects();
+        updateOverallProgress();
+
+    } catch (error) {
+
+        document.getElementById("subjectsContainer").innerHTML =
+            '<p class="tracker-message">Unable to load syllabus. Please check backend server.</p>';
+
+        console.error(error);
+    }
+}
+
+// DISPLAY SUBJECTS
+function displaySubjects() {
+
+    const container = document.getElementById("subjectsContainer");
+
+    container.innerHTML = "";
+
+    subjects.forEach(subject => {
+
+        const completedCount = subject.units.filter(
+
+            unit => completedUnits.has(Number(unit.unitId))
+
+        ).length;
+
+        const totalUnits = subject.units.length;
+
+        const percentage = totalUnits
+            ? Math.round((completedCount / totalUnits) * 100)
+            : 0;
+
+        const card = document.createElement("div");
+
+        card.className = "subject-card";
+
+        const heading = document.createElement("h3");
+
+        heading.textContent = subject.subjectName;
+
+        const progressText = document.createElement("p");
+
+        progressText.textContent =
+            `${completedCount} / ${totalUnits} Units Completed - ${percentage}%`;
+
+        const track = document.createElement("div");
+
+        track.className = "progress-track";
+
+        const fill = document.createElement("div");
+
+        fill.className = "progress-fill";
+
+        fill.style.width = percentage + "%";
+
+        track.appendChild(fill);
+
+        card.append(heading, progressText, track);
+
+        subject.units.forEach(unit => {
+
+            const row = document.createElement("div");
+
+            row.className = "unit-item";
+
+            const checkbox = document.createElement("input");
+
+            checkbox.type = "checkbox";
+
+            checkbox.checked =
+                completedUnits.has(Number(unit.unitId));
+
+            checkbox.id = "unit-" + unit.unitId;
+
+            const label = document.createElement("label");
+
+            label.htmlFor = checkbox.id;
+
+            label.textContent =
+                `Unit ${unit.unitNumber} - ${unit.unitName}`;
+
+            if (checkbox.checked) {
+                row.classList.add("completed");
+            }
+
+            checkbox.addEventListener("change", async () => {
+
+                await saveProgress(
+                    unit.unitId,
+                    checkbox.checked,
+                    row
+                );
+
+            });
+
+            row.append(checkbox, label);
+
+            card.appendChild(row);
+
+        });
+
+        container.appendChild(card);
+
+    });
+}
+
+// SAVE PROGRESS
+async function saveProgress(unitId, completed, row) {
+
+    try {
+
+        const body = new URLSearchParams();
+
+        body.append("email", email);
+        body.append("unitId", unitId);
+        body.append("completed", completed);
+
+        const response = await fetch(
+            API_URL + "/syllabus/progress",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+
+                body: body.toString()
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to save progress");
+        }
+
+        if (completed) {
+
+            completedUnits.add(Number(unitId));
+
+            row.classList.add("completed");
+
+        } else {
+
+            completedUnits.delete(Number(unitId));
+
+            row.classList.remove("completed");
+
+        }
+
+        displaySubjects();
+
+        updateOverallProgress();
+
+    } catch (error) {
+
+        alert("Progress save failed. Please try again.");
+
+        console.error(error);
+
+        loadSyllabus();
+    }
+}
+
+// UPDATE OVERALL PROGRESS
+function updateOverallProgress() {
+
+    let totalUnits = 0;
+
+    subjects.forEach(subject => {
+
+        totalUnits += subject.units.length;
+
+    });
+
+    const completedCount = completedUnits.size;
+
+    const percentage = totalUnits
+        ? Math.round((completedCount / totalUnits) * 100)
+        : 0;
+
+    document.getElementById("overallPercentage").textContent =
+        percentage + "%";
+
+    document.getElementById("overallBar").style.width =
+        percentage + "%";
+
+    document.getElementById("overallCount").textContent =
+        `${completedCount} / ${totalUnits} Units Completed`;
+
+}
+
+// LOGOUT
+function logout() {
+
+    sessionStorage.clear();
+
+    window.location.href = "index.html";
+
+}
+
+// INITIAL LOAD
+if (email) {
+    loadSyllabus();
+}
+</script>
+
+</body>
+</html>

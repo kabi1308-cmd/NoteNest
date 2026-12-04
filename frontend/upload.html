@@ -1,0 +1,319 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteNest - Upload Notes</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .upload-container {
+            max-width: 650px;
+            margin: 40px auto;
+            background: white;
+            padding: 35px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        .upload-container h1 {
+            color: #263d70;
+            margin-bottom: 10px;
+        }
+
+        .upload-container p {
+            color: #64748b;
+            margin-bottom: 25px;
+        }
+
+        .upload-form label {
+            display: block;
+            margin: 15px 0 8px;
+            font-weight: 600;
+        }
+
+        .upload-form input,
+        .upload-form select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+
+        .upload-button {
+            width: 100%;
+            padding: 13px;
+            margin-top: 25px;
+            background: #344f91;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        .upload-button:hover {
+            background: #263d70;
+        }
+
+        .upload-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        #uploadMessage {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-bottom: 20px;
+            color: #344f91;
+            text-decoration: none;
+        }
+
+        @media(max-width: 600px) {
+            .upload-container {
+                margin: 20px;
+                padding: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body class="dashboard-body">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <h2 class="sidebar-logo">NoteNest</h2>
+
+        <p class="menu-title">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-item">
+            🏠 Dashboard
+        </a>
+
+        <a href="upload.html" class="menu-item active">
+            📤 Upload Notes
+        </a>
+
+        <a href="dashboard.html#searchNotes" class="menu-item">
+            🔍 Search Notes
+        </a>
+
+        <a href="my-uploads.html" class="menu-item">
+            📚 My Uploads
+        </a>
+
+        <a href="syllabus.html" class="menu-item">
+            📊 Syllabus Tracker
+        </a>
+
+        <a href="request-notes.html" class="menu-item">
+            💬 Missing Notes
+        </a>
+
+        <a href="#" class="menu-item">
+            🔖 Bookmarks
+        </a>
+
+        <button class="logout-btn" onclick="logout()">
+            Logout
+        </button>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-main">
+
+        <div class="upload-container">
+
+            <a href="dashboard.html" class="back-link">
+                ← Back to Dashboard
+            </a>
+
+            <h1>Upload Notes 📤</h1>
+
+            <p>Share your study materials with other students.</p>
+
+            <form id="uploadForm" class="upload-form">
+
+                <label>Note Title</label>
+
+                <input
+                    type="text"
+                    name="title"
+                    placeholder="Enter note title"
+                    required>
+
+                <label>Subject Name</label>
+
+                <input
+                    type="text"
+                    name="subject"
+                    placeholder="Enter subject name"
+                    required>
+
+                <label>Unit Number</label>
+
+                <select name="unitNumber" required>
+                    <option value="">Select Unit</option>
+                    <option value="1">Unit 1</option>
+                    <option value="2">Unit 2</option>
+                    <option value="3">Unit 3</option>
+                    <option value="4">Unit 4</option>
+                    <option value="5">Unit 5</option>
+                </select>
+
+                <label>Select PDF File</label>
+
+                <input
+                    type="file"
+                    name="file"
+                    accept=".pdf,application/pdf"
+                    required>
+
+                <button
+                    type="submit"
+                    class="upload-button"
+                    id="uploadButton">
+
+                    Upload Notes
+
+                </button>
+
+                <p id="uploadMessage"></p>
+
+            </form>
+
+        </div>
+
+    </main>
+
+<script>
+
+const API_URL = "http://localhost:8000/api";
+
+const email = sessionStorage.getItem("studentEmail");
+
+// LOGOUT
+function logout() {
+
+    sessionStorage.clear();
+
+    window.location.href = "index.html";
+
+}
+
+// CHECK LOGIN
+if (!email) {
+
+    alert("Please login first");
+
+    window.location.href = "index.html";
+
+}
+
+// UPLOAD NOTES
+document.getElementById("uploadForm")
+.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const form = event.target;
+
+    const file = form.querySelector('input[type="file"]').files[0];
+
+    const message = document.getElementById("uploadMessage");
+
+    const button = document.getElementById("uploadButton");
+
+    message.style.color = "red";
+
+    // PDF VALIDATION
+    if (
+        !file ||
+        file.type !== "application/pdf" ||
+        !file.name.toLowerCase().endsWith(".pdf")
+    ) {
+
+        message.textContent = "Please select a PDF file.";
+
+        return;
+
+    }
+
+    // FILE SIZE VALIDATION
+    if (file.size > 10 * 1024 * 1024) {
+
+        message.textContent = "PDF must be below 10 MB.";
+
+        return;
+
+    }
+
+    const formData = new FormData(form);
+
+    formData.append("email", email);
+
+    button.disabled = true;
+
+    button.textContent = "Uploading...";
+
+    message.textContent = "";
+
+    try {
+
+        const response = await fetch(API_URL + "/upload", {
+
+            method: "POST",
+
+            body: formData
+
+        });
+
+        const result = await response.json();
+
+        message.textContent = result.message;
+
+        if (response.ok && result.success) {
+
+            message.style.color = "green";
+
+            message.textContent =
+                "Notes uploaded successfully!";
+
+            form.reset();
+
+        } else {
+
+            message.style.color = "red";
+
+        }
+
+    } catch (error) {
+
+        message.style.color = "red";
+
+        message.textContent = "Server connection failed!";
+
+        console.error(error);
+
+    } finally {
+
+        button.disabled = false;
+
+        button.textContent = "Upload Notes";
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>

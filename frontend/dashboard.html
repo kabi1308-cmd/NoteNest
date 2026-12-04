@@ -1,0 +1,517 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteNest - Student Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .notes-section { margin-top: 30px; }
+
+        .notes-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .note-card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+
+        .note-icon { font-size: 30px; margin-bottom: 12px; }
+        .note-card h3 { color: #263d70; margin-bottom: 10px; }
+
+        .note-card p {
+            color: #64748b;
+            margin: 7px 0;
+            overflow-wrap: anywhere;
+        }
+
+        .download-btn {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 10px 16px;
+            background: #344f91;
+            color: white;
+            text-decoration: none;
+            border-radius: 7px;
+            font-size: 14px;
+        }
+
+        .download-btn:hover { background: #263d70; }
+
+        .bookmark-btn {
+            display: inline-block;
+            margin-top: 15px;
+            margin-left: 7px;
+            padding: 10px 16px;
+            background: #fff0c2;
+            color: #765400;
+            border: none;
+            border-radius: 7px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .bookmark-btn:hover {
+            background: #ffe49a;
+        }
+
+        .bookmark-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .notes-message { color: #64748b; margin-top: 15px; }
+
+        .search-section {
+            margin-top: 35px;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+
+        .search-section h2 { color: #263d70; margin-bottom: 10px; }
+        .search-section > p { color: #64748b; margin-bottom: 20px; }
+
+        .search-controls {
+            display: grid;
+            grid-template-columns: 2fr 1fr auto;
+            gap: 12px;
+        }
+
+        .search-controls input,
+        .search-controls select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #d5d9e2;
+            border-radius: 8px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .search-controls input:focus,
+        .search-controls select:focus { border-color: #344f91; }
+
+        .search-btn, .clear-btn {
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .search-btn { background: #344f91; color: white; }
+        .search-btn:hover { background: #263d70; }
+        .clear-btn { background: #e9edf5; color: #263d70; }
+        .search-actions { display: flex; gap: 10px; margin-top: 12px; }
+
+        @media(max-width: 650px) {
+            .search-controls { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body class="dashboard-body">
+
+    <aside class="sidebar">
+        <h2 class="sidebar-logo">NoteNest</h2>
+        <p class="menu-title">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-item active">🏠 Dashboard</a>
+
+        <a href="upload.html" class="menu-item">📤 Upload Notes</a>
+
+        <a href="#searchNotes" class="menu-item">🔍 Search Notes</a>
+
+        <a href="/frontend/my-uploads.html" class="menu-item">
+            📚 My Uploads
+        </a>
+
+        <a href="/frontend/syllabus.html" class="menu-item">
+            📊 Syllabus Tracker
+        </a>
+
+        <a href="request-notes.html" class="menu-item">
+            💬 Missing Notes
+        </a>
+
+        <a href="bookmarks.html" class="menu-item">
+            🔖 Bookmarks
+        </a>
+
+        <button class="logout-btn" onclick="logout()">Logout</button>
+    </aside>
+
+    <main class="dashboard-main">
+
+        <header class="dashboard-header">
+            <div>
+                <h1>Student Dashboard</h1>
+                <p>Welcome to your learning space!</p>
+            </div>
+
+            <div class="profile">
+                <div class="avatar" id="profileAvatar">S</div>
+                <span id="studentName">Student</span>
+            </div>
+        </header>
+
+        <section class="welcome-card">
+            <h2 id="welcomeMessage">Welcome to NoteNest! 👋</h2>
+            <p>Share knowledge, discover notes and grow together.</p>
+        </section>
+
+        <section class="student-profile-card">
+            <h2>My Profile</h2>
+            <div class="student-profile-details">
+                <div class="profile-avatar-large" id="largeAvatar">S</div>
+                <div class="profile-info">
+                    <h3 id="profileName">Student Name</h3>
+                    <p id="profileEmail">Email: -</p>
+                    <p id="profileDepartment">Department: -</p>
+                    <p id="profileSemester">Semester: -</p>
+                </div>
+            </div>
+        </section>
+
+        <h2 class="section-heading">Your Learning Space</h2>
+
+        <section class="dashboard-grid">
+
+            <a href="upload.html" class="dashboard-card">
+                <div class="card-icon">📤</div>
+                <h3>Upload Notes</h3>
+                <p>Share your PDF study materials.</p>
+            </a>
+
+            <a href="#searchNotes" class="dashboard-card">
+                <div class="card-icon">🔍</div>
+                <h3>Search Notes</h3>
+                <p>Find notes by subject and unit.</p>
+            </a>
+
+            <a href="/frontend/my-uploads.html" class="dashboard-card">
+                <div class="card-icon">📚</div>
+                <h3>My Uploads</h3>
+                <p>View and download your uploaded materials.</p>
+            </a>
+
+            <a href="/frontend/syllabus.html" class="dashboard-card">
+                <div class="card-icon">📊</div>
+                <h3>Syllabus Tracker</h3>
+                <p>Check unit-wise syllabus completion.</p>
+            </a>
+
+            <a href="request-notes.html" class="dashboard-card">
+                <div class="card-icon">💬</div>
+                <h3>Missing Notes</h3>
+                <p>Request notes you cannot find.</p>
+            </a>
+
+            <a href="bookmarks.html" class="dashboard-card">
+                <div class="card-icon">🔖</div>
+                <h3>Bookmarks</h3>
+                <p>Access your saved study materials.</p>
+            </a>
+
+        </section>
+
+        <section class="search-section" id="searchNotes">
+            <h2>🔍 Search Notes</h2>
+            <p>Find study materials by title, subject or unit.</p>
+
+            <div class="search-controls">
+                <input type="text" id="searchInput"
+                    placeholder="Search note title or subject...">
+
+                <select id="unitFilter">
+                    <option value="all">All Units</option>
+                    <option value="1">Unit 1</option>
+                    <option value="2">Unit 2</option>
+                    <option value="3">Unit 3</option>
+                    <option value="4">Unit 4</option>
+                    <option value="5">Unit 5</option>
+                </select>
+
+                <button class="search-btn" onclick="searchNotes()">Search</button>
+            </div>
+
+            <div class="search-actions">
+                <button class="clear-btn" onclick="clearSearch()">Clear Search</button>
+            </div>
+
+            <p id="searchMessage" class="notes-message"></p>
+            <div class="notes-container" id="searchResults"></div>
+        </section>
+
+        <section class="notes-section" id="uploadedNotes">
+            <h2 class="section-heading">📚 Recently Uploaded Notes</h2>
+            <p id="notesMessage" class="notes-message">Loading notes...</p>
+            <div class="notes-container" id="notesContainer"></div>
+        </section>
+
+        <footer class="dashboard-footer">
+            © 2026 NoteNest | Share Knowledge, Grow Together
+        </footer>
+
+    </main>
+
+    <script>
+        const name = sessionStorage.getItem("studentName");
+        const email = sessionStorage.getItem("studentEmail");
+        const department = sessionStorage.getItem("studentDepartment");
+        const semester = sessionStorage.getItem("studentSemester");
+
+        const API_URL = "http://localhost:8000/api";
+
+        let allNotes = [];
+
+        if (!name || !email) {
+            window.location.href = "index.html";
+        } else {
+            document.getElementById("studentName").textContent = name;
+
+            document.getElementById("welcomeMessage").textContent =
+                "Welcome, " + name + "! 👋";
+
+            document.getElementById("profileName").textContent = name;
+
+            document.getElementById("profileEmail").textContent =
+                "Email: " + email;
+
+            document.getElementById("profileDepartment").textContent =
+                "Department: " + (department || "-");
+
+            document.getElementById("profileSemester").textContent =
+                "Semester: " + (semester || "-");
+
+            const firstLetter = name.charAt(0).toUpperCase();
+
+            document.getElementById("profileAvatar").textContent =
+                firstLetter;
+
+            document.getElementById("largeAvatar").textContent =
+                firstLetter;
+        }
+
+        function logout() {
+            sessionStorage.clear();
+            window.location.href = "index.html";
+        }
+
+        // CREATE NOTE CARD WITH BOOKMARK BUTTON
+        function createNoteCard(note) {
+            const card = document.createElement("div");
+            card.className = "note-card";
+
+            const icon = document.createElement("div");
+            icon.className = "note-icon";
+            icon.textContent = "📄";
+
+            const title = document.createElement("h3");
+            title.textContent = note.title || "Untitled Note";
+
+            const subject = document.createElement("p");
+            subject.textContent = "Subject: " + (note.subject || "-");
+
+            const unit = document.createElement("p");
+            unit.textContent = "Unit: " + (note.unitNumber ?? "-");
+
+            const date = document.createElement("p");
+            date.textContent = "Uploaded: " + (note.uploadedAt || "-");
+
+            const download = document.createElement("a");
+            download.className = "download-btn";
+            download.textContent = "⬇ Download PDF";
+
+            download.href = API_URL + "/download?id=" +
+                encodeURIComponent(note.noteId);
+
+            // ADD BOOKMARK BUTTON
+            const bookmarkBtn = document.createElement("button");
+            bookmarkBtn.className = "bookmark-btn";
+            bookmarkBtn.textContent = "🔖 Add Bookmark";
+
+            bookmarkBtn.addEventListener("click", () => {
+                addBookmark(note.noteId, bookmarkBtn);
+            });
+
+            card.append(
+                icon,
+                title,
+                subject,
+                unit,
+                date,
+                download,
+                bookmarkBtn
+            );
+
+            return card;
+        }
+
+        // ADD BOOKMARK TO DATABASE
+        async function addBookmark(noteId, button) {
+            if (!email) {
+                alert("Please login first.");
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = "Saving...";
+
+            try {
+                const response = await fetch(
+                    API_URL + "/bookmarks/add",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type":
+                                "application/x-www-form-urlencoded"
+                        },
+                        body: new URLSearchParams({
+                            email: email,
+                            noteId: noteId
+                        })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(
+                        data.message || "Unable to add bookmark"
+                    );
+                }
+
+                button.textContent = "✓ Bookmarked";
+                button.disabled = true;
+
+                alert("Note added to bookmarks successfully!");
+
+            } catch (error) {
+                console.error("Bookmark Error:", error);
+
+                button.disabled = false;
+                button.textContent = "🔖 Add Bookmark";
+
+                alert(
+                    error.message ||
+                    "Unable to add bookmark. Please try again."
+                );
+            }
+        }
+
+        // LOAD NOTES
+        async function loadNotes() {
+            const container =
+                document.getElementById("notesContainer");
+
+            const message =
+                document.getElementById("notesMessage");
+
+            try {
+                const response = await fetch(API_URL + "/notes");
+
+                if (!response.ok) {
+                    throw new Error("Unable to load notes");
+                }
+
+                allNotes = await response.json();
+
+                container.replaceChildren();
+
+                if (allNotes.length === 0) {
+                    message.textContent = "No notes uploaded yet.";
+                    return;
+                }
+
+                message.textContent =
+                    allNotes.length + " notes available";
+
+                allNotes.forEach(note => {
+                    container.appendChild(createNoteCard(note));
+                });
+
+            } catch (error) {
+                message.textContent =
+                    "Unable to load notes. Please check server connection.";
+
+                console.error("Notes Error:", error);
+            }
+        }
+
+        // SEARCH NOTES
+        function searchNotes() {
+            const searchValue = document.getElementById("searchInput")
+                .value.trim().toLowerCase();
+
+            const selectedUnit =
+                document.getElementById("unitFilter").value;
+
+            const results =
+                document.getElementById("searchResults");
+
+            const message =
+                document.getElementById("searchMessage");
+
+            results.replaceChildren();
+
+            const filteredNotes = allNotes.filter(note => {
+                const title = (note.title || "").toLowerCase();
+                const subject = (note.subject || "").toLowerCase();
+
+                const matchesText =
+                    title.includes(searchValue) ||
+                    subject.includes(searchValue);
+
+                const matchesUnit = selectedUnit === "all" ||
+                    String(note.unitNumber) === selectedUnit;
+
+                return matchesText && matchesUnit;
+            });
+
+            if (filteredNotes.length === 0) {
+                message.textContent =
+                    "No matching notes found. Try another search.";
+                return;
+            }
+
+            message.textContent =
+                filteredNotes.length + " matching notes found";
+
+            filteredNotes.forEach(note => {
+                results.appendChild(createNoteCard(note));
+            });
+        }
+
+        // CLEAR SEARCH
+        function clearSearch() {
+            document.getElementById("searchInput").value = "";
+            document.getElementById("unitFilter").value = "all";
+
+            document.getElementById("searchResults").replaceChildren();
+
+            document.getElementById("searchMessage").textContent = "";
+        }
+
+        document.getElementById("searchInput")
+            .addEventListener("keydown", event => {
+                if (event.key === "Enter") {
+                    searchNotes();
+                }
+            });
+
+        if (name && email) {
+            loadNotes();
+        }
+    </script>
+
+</body>
+</html>

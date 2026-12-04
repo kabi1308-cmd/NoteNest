@@ -1,0 +1,22 @@
+
+# Compiled Java files
+out/
+*.class
+
+# Uploaded student files
+uploads/*
+!uploads/.gitkeep
+
+# Environment and secret files
+.env
+.env.*
+!.env.example
+
+# IDE files
+.vscode/
+.idea/
+
+# Temporary files
+*.log
+.DS_Store
+Thumbs.db
