@@ -6,30 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NoteNest - Student Notes Sharing</title>
     <link rel="stylesheet" href="style.css">
-
-    <style>
-        .role-tabs {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 20px;
-        }
-
-        .role-tabs button {
-            flex: 1;
-            padding: 12px;
-            border: 1px solid #51458c;
-            border-radius: 8px;
-            background: white;
-            color: #51458c;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .role-tabs button.active {
-            background: #51458c;
-            color: white;
-        }
-    </style>
 </head>
 
 <body>
@@ -40,21 +16,6 @@
         <p class="tagline">Your Knowledge Sharing Platform</p>
 
         <div class="form-box">
-
-            <!-- Role Selection -->
-            <div class="role-tabs">
-
-                <button id="studentRole" class="active"
-                    onclick="showStudent()">
-                    Student
-                </button>
-
-                <button id="adminRole"
-                    onclick="showAdmin()">
-                    Admin
-                </button>
-
-            </div>
 
             <!-- Student Login and Register -->
             <div id="studentSection">
@@ -119,24 +80,6 @@
     </div>
 
     <script src="script.js"></script>
-
-    <script>
-        function showStudent() {
-
-            document.getElementById("studentSection").style.display = "block";
-
-            document.getElementById("studentRole").classList.add("active");
-            document.getElementById("adminRole").classList.remove("active");
-
-            document.getElementById("message").textContent = "";
-        }
-
-        function showAdmin() {
-
-            window.location.href = "admin-login.html";
-
-        }
-    </script>
 
 </body>
 </html>

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NoteNest - Request Notes</title>
+    <title>NoteNest - Missing Notes</title>
     <link rel="stylesheet" href="style.css">
 
     <style>
@@ -12,16 +12,17 @@
             padding: 30px;
         }
 
-        .request-card, .my-requests-card {
+        .request-card, .my-requests-card, .community-card {
             background: white;
             padding: 28px;
             border-radius: 14px;
-            max-width: 850px;
+            max-width: 900px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.08);
             margin-bottom: 25px;
         }
 
-        .request-card h2, .my-requests-card h2 {
+        .request-card h2, .my-requests-card h2,
+        .community-card h2 {
             color: #263d70;
             margin-bottom: 20px;
         }
@@ -44,6 +45,7 @@
             border: 1px solid #ddd;
             border-radius: 8px;
             font-size: 15px;
+            box-sizing: border-box;
         }
 
         .form-group textarea {
@@ -51,21 +53,27 @@
             min-height: 100px;
         }
 
-        .submit-btn {
+        .submit-btn, .refresh-btn, .fulfill-btn {
             background: #263d70;
             color: white;
             border: none;
-            padding: 13px 25px;
+            padding: 12px 20px;
             border-radius: 8px;
             cursor: pointer;
-            font-size: 15px;
+            font-size: 14px;
         }
 
-        .submit-btn:hover {
+        .submit-btn:hover, .refresh-btn:hover,
+        .fulfill-btn:hover {
             background: #5145c8;
         }
 
-        #message {
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        #message, .form-message {
             margin-top: 15px;
             font-weight: 600;
         }
@@ -98,6 +106,12 @@
             border-radius: 20px;
             font-size: 13px;
             font-weight: bold;
+            margin-top: 8px;
+        }
+
+        .fulfilled-status {
+            background: #d9f7e5;
+            color: #176b3a;
         }
 
         .request-date {
@@ -111,18 +125,36 @@
         }
 
         .refresh-btn {
-            background: #263d70;
-            color: white;
-            border: none;
-            padding: 9px 16px;
-            border-radius: 7px;
-            cursor: pointer;
             margin-bottom: 15px;
+        }
+
+        .fulfill-form {
+            border-top: 1px solid #e3e7ef;
+            margin-top: 18px;
+            padding-top: 18px;
+        }
+
+        .fulfill-form h4 {
+            color: #263d70;
+            margin-bottom: 15px;
+        }
+
+        .fulfill-btn {
+            background: #16834a;
+        }
+
+        .fulfill-btn:hover {
+            background: #106638;
         }
 
         @media(max-width: 768px) {
             .request-container {
                 padding: 18px;
+            }
+
+            .request-card, .my-requests-card,
+            .community-card {
+                padding: 20px;
             }
         }
     </style>
@@ -140,7 +172,7 @@
         <a href="my-uploads.html" class="menu-item">📚 My Uploads</a>
         <a href="syllabus.html" class="menu-item">📊 Syllabus Tracker</a>
         <a href="request-notes.html" class="menu-item active">💬 Missing Notes</a>
-        <a href="#" class="menu-item">🔖 Bookmarks</a>
+        <a href="bookmarks.html" class="menu-item">🔖 Bookmarks</a>
 
         <button class="logout-btn" onclick="logout()">Logout</button>
     </aside>
@@ -149,8 +181,8 @@
 
         <header class="dashboard-header">
             <div>
-                <h1>Request Notes</h1>
-                <p>Request study materials that are not available in NoteNest.</p>
+                <h1>Missing Notes</h1>
+                <p>Request notes and help other students in the community.</p>
             </div>
         </header>
 
@@ -200,12 +232,28 @@
             </form>
         </div>
 
+        <!-- COMMUNITY REQUESTS -->
+        <div class="community-card">
+            <h2>🌐 Community Requests</h2>
+            <p>Help other students by uploading their missing notes.</p>
+
+            <br>
+
+            <button class="refresh-btn" onclick="loadCommunityRequests()">
+                ↻ Refresh Community
+            </button>
+
+            <div id="communityList">
+                <p class="empty-requests">Loading community requests...</p>
+            </div>
+        </div>
+
         <!-- MY REQUESTS -->
         <div class="my-requests-card">
             <h2>📋 My Requests</h2>
 
             <button class="refresh-btn" onclick="loadMyRequests()">
-                ↻ Refresh Requests
+                ↻ Refresh My Requests
             </button>
 
             <div id="requestsList">
@@ -229,6 +277,18 @@ function logout() {
     window.location.href = "index.html";
 }
 
+// CREATE ELEMENT SAFELY
+function createTextElement(tag, text, className = "") {
+    const element = document.createElement(tag);
+    element.textContent = text;
+
+    if (className) {
+        element.className = className;
+    }
+
+    return element;
+}
+
 // LOAD SUBJECTS
 async function loadSubjects() {
     try {
@@ -249,14 +309,15 @@ async function loadSubjects() {
         });
 
     } catch (error) {
-        document.getElementById("message").style.color = "red";
-        document.getElementById("message").textContent =
+        const message = document.getElementById("message");
+        message.style.color = "red";
+        message.textContent =
             "Unable to load subjects. Check backend server.";
         console.error(error);
     }
 }
 
-// LOAD STUDENT REQUESTS
+// LOAD MY REQUESTS
 async function loadMyRequests() {
     const container = document.getElementById("requestsList");
 
@@ -276,51 +337,350 @@ async function loadMyRequests() {
 
         const requests = result.requests || [];
 
+        container.innerHTML = "";
+
         if (requests.length === 0) {
             container.innerHTML =
                 '<p class="empty-requests">You have not submitted any requests yet.</p>';
             return;
         }
 
-        container.innerHTML = "";
-
         requests.forEach(request => {
             const item = document.createElement("div");
             item.className = "request-item";
 
-            const heading = document.createElement("h3");
-            heading.textContent = request.topic || "Requested Topic";
+            item.appendChild(
+                createTextElement("h3", request.topic || "Requested Topic")
+            );
 
-            const details = document.createElement("p");
-            details.textContent =
-                "Subject: " + request.subject +
-                " | Unit: " + request.unitNumber;
+            item.appendChild(
+                createTextElement(
+                    "p",
+                    "Subject: " + request.subject +
+                    " | Unit: " + request.unitNumber
+                )
+            );
 
-            const description = document.createElement("p");
-            description.textContent =
-                "Description: " + (request.description || "No description");
+            item.appendChild(
+                createTextElement(
+                    "p",
+                    "Description: " +
+                    (request.description || "No description")
+                )
+            );
 
-            const status = document.createElement("span");
-            status.className = "request-status";
-            status.textContent = "Status: " + (request.status || "Pending");
+            const status = createTextElement(
+                "span",
+                "Status: " + (request.status || "Pending"),
+                "request-status"
+            );
 
-            const date = document.createElement("p");
-            date.className = "request-date";
-            date.textContent =
-                "Requested on: " + (request.requestedAt || "Not available");
+            if ((request.status || "").toLowerCase() === "fulfilled") {
+                status.classList.add("fulfilled-status");
+            }
 
-            item.appendChild(heading);
-            item.appendChild(details);
-            item.appendChild(description);
             item.appendChild(status);
-            item.appendChild(date);
+
+            item.appendChild(
+                createTextElement(
+                    "p",
+                    "Requested on: " +
+                    (request.requestedAt || "Not available"),
+                    "request-date"
+                )
+            );
 
             container.appendChild(item);
         });
 
     } catch (error) {
         container.innerHTML =
-            '<p style="color:red;">Unable to load requests. Please check backend.</p>';
+            '<p style="color:red;">Unable to load your requests. Check backend.</p>';
+        console.error(error);
+    }
+}
+
+// LOAD COMMUNITY REQUESTS
+async function loadCommunityRequests() {
+    const container = document.getElementById("communityList");
+
+    container.innerHTML =
+        '<p class="empty-requests">Loading community requests...</p>';
+
+    try {
+        // Fetch community requests and the logged-in student's own requests
+        const [communityResponse, myResponse] = await Promise.all([
+            fetch(API_URL + "/community-requests"),
+            fetch(
+                API_URL + "/my-requests?email=" +
+                encodeURIComponent(email)
+            )
+        ]);
+
+        const result = await communityResponse.json();
+        const myResult = await myResponse.json();
+
+        if (!communityResponse.ok || !result.success) {
+            throw new Error("Unable to load community requests");
+        }
+
+        if (!myResponse.ok) {
+            throw new Error("Unable to identify your requests");
+        }
+
+        // Identify the logged-in student's request IDs
+        const myRequestIds = new Set(
+            (myResult.requests || []).map(request =>
+                Number(request.requestId)
+            )
+        );
+
+        const requests = result.requests || [];
+
+        container.innerHTML = "";
+
+        if (requests.length === 0) {
+            container.innerHTML =
+                '<p class="empty-requests">No community requests available.</p>';
+            return;
+        }
+
+        requests.forEach(request => {
+            const item = document.createElement("div");
+            item.className = "request-item";
+
+            item.appendChild(
+                createTextElement("h3", request.topic || "Requested Topic")
+            );
+
+            item.appendChild(
+                createTextElement(
+                    "p",
+                    "Requested by: " + (request.studentName || "Student")
+                )
+            );
+
+            item.appendChild(
+                createTextElement(
+                    "p",
+                    "Subject: " + request.subject +
+                    " | Unit: " + request.unitNumber
+                )
+            );
+
+            item.appendChild(
+                createTextElement(
+                    "p",
+                    "Description: " +
+                    (request.description || "No description")
+                )
+            );
+
+            const isFulfilled =
+                (request.status || "").toLowerCase() === "fulfilled" ||
+                (
+                    request.fulfilledNoteId !== null &&
+                    request.fulfilledNoteId !== undefined
+                );
+
+            const status = createTextElement(
+                "span",
+                "Status: " +
+                (isFulfilled ? "Fulfilled" : request.status || "Pending"),
+                "request-status"
+            );
+
+            if (isFulfilled) {
+                status.classList.add("fulfilled-status");
+            }
+
+            item.appendChild(status);
+
+            item.appendChild(
+                createTextElement(
+                    "p",
+                    "Requested on: " +
+                    (request.requestedAt || "Not available"),
+                    "request-date"
+                )
+            );
+
+            if (isFulfilled) {
+
+                const noteTitle =
+                    request.fulfilledNoteTitle &&
+                    request.fulfilledNoteTitle !== "null"
+                        ? request.fulfilledNoteTitle
+                        : "Notes uploaded";
+
+                const fulfilledBy =
+                    request.fulfilledBy &&
+                    request.fulfilledBy !== "null"
+                        ? request.fulfilledBy
+                        : "Student";
+
+                item.appendChild(
+                    createTextElement(
+                        "p",
+                        "📄 Uploaded Notes: " + noteTitle
+                    )
+                );
+
+                item.appendChild(
+                    createTextElement(
+                        "p",
+                        "✅ Fulfilled by: " + fulfilledBy
+                    )
+                );
+
+            } else if (!myRequestIds.has(Number(request.requestId))) {
+
+                // Show upload form only for other students' requests
+                const form = document.createElement("form");
+                form.className = "fulfill-form";
+
+                const heading = createTextElement(
+                    "h4",
+                    "📤 Upload Notes for This Request"
+                );
+
+                const titleGroup = document.createElement("div");
+                titleGroup.className = "form-group";
+
+                const titleLabel = createTextElement("label", "Notes Title");
+
+                const titleInput = document.createElement("input");
+                titleInput.type = "text";
+                titleInput.required = true;
+                titleInput.maxLength = 200;
+                titleInput.placeholder = "Enter notes title";
+
+                titleGroup.appendChild(titleLabel);
+                titleGroup.appendChild(titleInput);
+
+                const fileGroup = document.createElement("div");
+                fileGroup.className = "form-group";
+
+                const fileLabel = createTextElement("label", "Select PDF File");
+
+                const fileInput = document.createElement("input");
+                fileInput.type = "file";
+                fileInput.accept = ".pdf,application/pdf";
+                fileInput.required = true;
+
+                fileGroup.appendChild(fileLabel);
+                fileGroup.appendChild(fileInput);
+
+                const uploadButton = createTextElement(
+                    "button",
+                    "Upload and Fulfil Request",
+                    "fulfill-btn"
+                );
+
+                uploadButton.type = "submit";
+
+                const formMessage = createTextElement(
+                    "p",
+                    "",
+                    "form-message"
+                );
+
+                form.appendChild(heading);
+                form.appendChild(titleGroup);
+                form.appendChild(fileGroup);
+                form.appendChild(uploadButton);
+                form.appendChild(formMessage);
+
+                form.addEventListener("submit", async function(event) {
+                    event.preventDefault();
+
+                    const file = fileInput.files[0];
+
+                    if (!file) {
+                        formMessage.style.color = "red";
+                        formMessage.textContent =
+                            "Please select a PDF file.";
+                        return;
+                    }
+
+                    if (
+                        file.type !== "application/pdf" &&
+                        !file.name.toLowerCase().endsWith(".pdf")
+                    ) {
+                        formMessage.style.color = "red";
+                        formMessage.textContent =
+                            "Only PDF files are allowed.";
+                        return;
+                    }
+
+                    if (file.size > 10 * 1024 * 1024) {
+                        formMessage.style.color = "red";
+                        formMessage.textContent =
+                            "File size must be below 10 MB.";
+                        return;
+                    }
+
+                    const formData = new FormData();
+
+                    formData.append("requestId", request.requestId);
+                    formData.append("title", titleInput.value.trim());
+                    formData.append("subject", request.subject);
+                    formData.append("unitNumber", request.unitNumber);
+                    formData.append("email", email);
+                    formData.append("file", file);
+
+                    uploadButton.disabled = true;
+                    formMessage.style.color = "#263d70";
+                    formMessage.textContent = "Uploading notes...";
+
+                    try {
+                        const uploadResponse = await fetch(
+                            API_URL + "/fulfill-request",
+                            {
+                                method: "POST",
+                                body: formData
+                            }
+                        );
+
+                        const uploadResult = await uploadResponse.json();
+
+                        if (!uploadResponse.ok || !uploadResult.success) {
+                            throw new Error(
+                                uploadResult.message ||
+                                "Unable to fulfil request"
+                            );
+                        }
+
+                        alert("Notes uploaded successfully!");
+
+                        await loadCommunityRequests();
+                        await loadMyRequests();
+
+                    } catch (error) {
+                        formMessage.style.color = "red";
+                        formMessage.textContent = error.message;
+                        uploadButton.disabled = false;
+                        console.error(error);
+                    }
+                });
+
+                item.appendChild(form);
+
+            } else {
+                item.appendChild(
+                    createTextElement(
+                        "p",
+                        "This is your request. Waiting for another student to upload notes."
+                    )
+                );
+            }
+
+            container.appendChild(item);
+        });
+
+    } catch (error) {
+        container.innerHTML =
+            '<p style="color:red;">Unable to load community requests. Check backend.</p>';
         console.error(error);
     }
 }
@@ -365,8 +725,8 @@ document.getElementById("requestForm")
 
         this.reset();
 
-        // Refresh the list after successful submission
         await loadMyRequests();
+        await loadCommunityRequests();
 
     } catch (error) {
         message.style.color = "red";
@@ -381,6 +741,7 @@ document.getElementById("requestForm")
 if (email) {
     loadSubjects();
     loadMyRequests();
+    loadCommunityRequests();
 }
 </script>
 

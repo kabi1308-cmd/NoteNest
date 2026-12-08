@@ -3,6 +3,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -75,7 +76,8 @@ public class NotesService {
         List<Map<String, Object>> requests = new ArrayList<>();
 
         String sql = "SELECT nr.request_id, nr.subject, nr.unit_number, "
-                + "nr.topic, nr.description, nr.status, nr.requested_at "
+                + "nr.topic, nr.description, nr.status, nr.requested_at, "
+                + "nr.fulfilled_note_id "
                 + "FROM notes_requests nr "
                 + "JOIN students s ON nr.student_id = s.student_id "
                 + "WHERE LOWER(TRIM(s.email)) = LOWER(TRIM(?)) "
@@ -101,6 +103,10 @@ public class NotesService {
                         request.put("status", rs.getString("status"));
                         request.put("requestedAt", rs.getString("requested_at"));
 
+                        int noteId = rs.getInt("fulfilled_note_id");
+                        request.put("fulfilledNoteId",
+                                rs.wasNull() ? null : noteId);
+
                         requests.add(request);
                     }
                 }
@@ -113,16 +119,20 @@ public class NotesService {
         return requests;
     }
 
-    // NEW: GET ALL STUDENTS' REQUESTS FOR ADMIN
-    public List<Map<String, Object>> getAllRequests() {
+    // GET ALL COMMUNITY REQUESTS
+    public List<Map<String, Object>> getCommunityRequests() {
 
         List<Map<String, Object>> requests = new ArrayList<>();
 
-        String sql = "SELECT nr.request_id, s.name, s.email, "
+        String sql = "SELECT nr.request_id, s.name AS student_name, "
                 + "nr.subject, nr.unit_number, nr.topic, "
-                + "nr.description, nr.status, nr.requested_at "
+                + "nr.description, nr.status, nr.requested_at, "
+                + "nr.fulfilled_note_id, n.title AS fulfilled_note_title, "
+                + "u.name AS fulfilled_by "
                 + "FROM notes_requests nr "
                 + "JOIN students s ON nr.student_id = s.student_id "
+                + "LEFT JOIN notes n ON nr.fulfilled_note_id = n.note_id "
+                + "LEFT JOIN students u ON n.uploaded_by = u.student_id "
                 + "ORDER BY nr.requested_at DESC";
 
         try (Connection con = DatabaseConnection.getConnection()) {
@@ -137,14 +147,23 @@ public class NotesService {
                     Map<String, Object> request = new HashMap<>();
 
                     request.put("requestId", rs.getInt("request_id"));
-                    request.put("studentName", rs.getString("name"));
-                    request.put("email", rs.getString("email"));
+                    request.put("studentName", rs.getString("student_name"));
                     request.put("subject", rs.getString("subject"));
                     request.put("unitNumber", rs.getInt("unit_number"));
                     request.put("topic", rs.getString("topic"));
                     request.put("description", rs.getString("description"));
                     request.put("status", rs.getString("status"));
                     request.put("requestedAt", rs.getString("requested_at"));
+
+                    int noteId = rs.getInt("fulfilled_note_id");
+                    request.put("fulfilledNoteId",
+                            rs.wasNull() ? null : noteId);
+
+                    request.put("fulfilledNoteTitle",
+                            rs.getString("fulfilled_note_title"));
+
+                    request.put("fulfilledBy",
+                            rs.getString("fulfilled_by"));
 
                     requests.add(request);
                 }
@@ -157,29 +176,81 @@ public class NotesService {
         return requests;
     }
 
-    // NEW: UPDATE REQUEST STATUS
-    public boolean updateRequestStatus(int requestId, String status) {
+    // FULFIL COMMUNITY REQUEST WITH AN UPLOADED NOTE
+    public boolean fulfillRequest(int requestId, Notes note) {
 
-        if (status == null ||
-                !(status.equals("Pending") ||
-                  status.equals("Approved") ||
-                  status.equals("Completed"))) {
-            return false;
-        }
+        String insertSql = "INSERT INTO notes "
+                + "(title, subject, unit_number, file_path, uploaded_by) "
+                + "VALUES (?, ?, ?, ?, ?)";
 
-        String sql = "UPDATE notes_requests SET status = ? "
-                + "WHERE request_id = ?";
+        String updateSql = "UPDATE notes_requests "
+                + "SET fulfilled_note_id = ?, status = 'Fulfilled' "
+                + "WHERE request_id = ? "
+                + "AND fulfilled_note_id IS NULL "
+                + "AND status IN ('Pending', 'Approved') "
+                + "AND student_id <> ?";
 
         try (Connection con = DatabaseConnection.getConnection()) {
 
             if (con == null) return false;
 
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
+            con.setAutoCommit(false);
 
-                ps.setString(1, status);
-                ps.setInt(2, requestId);
+            try {
 
-                return ps.executeUpdate() > 0;
+                int noteId;
+
+                // INSERT UPLOADED NOTE
+                try (PreparedStatement ps = con.prepareStatement(
+                        insertSql, Statement.RETURN_GENERATED_KEYS)) {
+
+                    ps.setString(1, note.getTitle());
+                    ps.setString(2, note.getSubject());
+                    ps.setInt(3, note.getUnitNumber());
+                    ps.setString(4, note.getFilePath());
+                    ps.setInt(5, note.getUploadedBy());
+
+                    if (ps.executeUpdate() != 1) {
+                        con.rollback();
+                        return false;
+                    }
+
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+
+                        if (!keys.next()) {
+                            con.rollback();
+                            return false;
+                        }
+
+                        noteId = keys.getInt(1);
+                    }
+                }
+
+                // LINK NOTE TO REQUEST
+                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+
+                    ps.setInt(1, noteId);
+                    ps.setInt(2, requestId);
+                    ps.setInt(3, note.getUploadedBy());
+
+                    if (ps.executeUpdate() != 1) {
+                        con.rollback();
+                        return false;
+                    }
+                }
+
+                con.commit();
+                return true;
+
+            } catch (SQLException e) {
+
+                con.rollback();
+                e.printStackTrace();
+                return false;
+
+            } finally {
+
+                con.setAutoCommit(true);
             }
 
         } catch (SQLException e) {
@@ -188,3 +259,5 @@ public class NotesService {
         }
     }
 }
+
+   

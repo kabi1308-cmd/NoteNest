@@ -9,9 +9,7 @@ import java.nio.file.*;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.security.SecureRandom;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.*;
 
 public class Main {
@@ -23,14 +21,6 @@ public class Main {
     static final Path UPLOAD_DIR = Paths.get("uploads");
     static final int MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-    // ADMIN SESSION MANAGEMENT
-    static final Map<String, Long> adminSessions =
-        new ConcurrentHashMap<>();
-
-    static final long ADMIN_SESSION_DURATION =
-        8 * 60 * 60 * 1000L;
-
-    static final SecureRandom secureRandom = new SecureRandom();
 
     public static void main(String[] args) throws Exception {
 
@@ -50,13 +40,10 @@ public class Main {
         server.createContext("/api/notes/request", Main::handleNotesRequest);
         server.createContext("/api/my-requests", Main::handleStudentRequests);
 
-        // ADMIN APIs
-        server.createContext("/api/admin/login", Main::handleAdminLogin);
-        server.createContext("/api/admin/requests", Main::handleAdminRequests);
-        server.createContext("/api/admin/update-status", Main::handleAdminUpdateStatus);
+        // COMMUNITY REQUEST APIs
+        server.createContext("/api/community-requests", Main::handleCommunityRequests);
+        server.createContext("/api/fulfill-request", Main::handleFulfillRequest);
 
-        // ADMIN DASHBOARD STATISTICS API
-        server.createContext("/api/admin/stats", Main::handleAdminStats);
 
         // SYLLABUS APIs
         server.createContext("/api/syllabus/progress", Main::handleSyllabusProgress);
@@ -770,103 +757,8 @@ public class Main {
         }
     }
 
-    // ADMIN LOGIN API
-    private static void handleAdminLogin(HttpExchange exchange)
-            throws IOException {
-
-        addCorsHeaders(exchange);
-
-        if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
-            exchange.sendResponseHeaders(204, -1);
-            return;
-        }
-
-        if (!exchange.getRequestMethod().equalsIgnoreCase("POST")) {
-            sendResponse(exchange, 405, false, "Method not allowed");
-            return;
-        }
-
-        try {
-            String body = new String(
-                exchange.getRequestBody().readAllBytes(),
-                StandardCharsets.UTF_8
-            );
-
-            String username = getJsonValue(body, "username");
-            String password = getJsonValue(body, "password");
-
-            String correctUsername =
-                System.getenv("NOTENEST_ADMIN_USERNAME");
-
-            String correctPassword =
-                System.getenv("NOTENEST_ADMIN_KEY");
-
-            if (username == null || password == null ||
-                username.isBlank() || password.isBlank()) {
-
-                sendResponse(exchange, 400, false,
-                    "Username and password are required");
-                return;
-            }
-
-            if (correctUsername == null || correctPassword == null ||
-                correctUsername.isBlank() || correctPassword.isBlank()) {
-
-                System.out.println("Admin credentials are not configured.");
-
-                sendResponse(exchange, 500, false,
-                    "Admin login is not configured on the server");
-                return;
-            }
-
-            if (!username.equals(correctUsername) ||
-                !password.equals(correctPassword)) {
-
-                sendResponse(exchange, 401, false,
-                    "Invalid admin username or password");
-                return;
-            }
-
-            byte[] randomBytes = new byte[32];
-            secureRandom.nextBytes(randomBytes);
-
-            StringBuilder tokenBuilder = new StringBuilder();
-
-            for (byte b : randomBytes) {
-                tokenBuilder.append(String.format("%02x", b & 0xff));
-            }
-
-            String token = tokenBuilder.toString();
-
-            long now = System.currentTimeMillis();
-
-            adminSessions.entrySet().removeIf(
-                entry -> entry.getValue() < now
-            );
-
-            adminSessions.put(
-                token,
-                now + ADMIN_SESSION_DURATION
-            );
-
-            String json = "{"
-                + "\"success\":true,"
-                + "\"message\":\"Admin login successful\","
-                + "\"token\":\"" + token + "\""
-                + "}";
-
-            sendJson(exchange, 200, json);
-
-            System.out.println("Admin logged in successfully.");
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            sendResponse(exchange, 500, false, "Admin login failed");
-        }
-    }
-
-    // ADMIN DASHBOARD STATISTICS API
-    private static void handleAdminStats(HttpExchange exchange)
+    // COMMUNITY: GET ALL STUDENTS' REQUESTS
+    private static void handleCommunityRequests(HttpExchange exchange)
             throws IOException {
 
         addCorsHeaders(exchange);
@@ -878,108 +770,14 @@ public class Main {
 
         if (!exchange.getRequestMethod().equalsIgnoreCase("GET")) {
             sendResponse(exchange, 405, false, "Method not allowed");
-            return;
-        }
-
-        if (!isAdmin(exchange)) {
-            sendResponse(exchange, 401, false,
-                "Unauthorized admin access");
-            return;
-        }
-
-        String sql =
-            "SELECT "
-            + "(SELECT COUNT(*) FROM students) AS total_students, "
-            + "(SELECT COUNT(*) FROM notes) AS total_notes, "
-            + "(SELECT COUNT(*) FROM notes_requests WHERE status = 'Pending') AS pending_requests, "
-            + "(SELECT COUNT(*) FROM notes_requests WHERE status = 'Completed') AS completed_requests";
-
-        try (Connection con = DatabaseConnection.getConnection()) {
-
-            if (con == null) {
-                sendResponse(exchange, 500, false,
-                    "Database connection failed");
-                return;
-            }
-
-            try (PreparedStatement ps = con.prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-
-                if (rs.next()) {
-
-                    String json = "{"
-                        + "\"success\":true,"
-                        + "\"totalStudents\":" + rs.getInt("total_students") + ","
-                        + "\"totalNotes\":" + rs.getInt("total_notes") + ","
-                        + "\"pendingRequests\":" + rs.getInt("pending_requests") + ","
-                        + "\"completedRequests\":" + rs.getInt("completed_requests")
-                        + "}";
-
-                    sendJson(exchange, 200, json);
-                }
-            }
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            sendResponse(exchange, 500, false,
-                "Unable to load dashboard statistics");
-        }
-    }
-
-    // CHECK ADMIN TOKEN
-    private static boolean isAdmin(HttpExchange exchange) {
-
-        String authorization =
-            exchange.getRequestHeaders().getFirst("Authorization");
-
-        if (authorization == null ||
-            !authorization.startsWith("Bearer ")) {
-            return false;
-        }
-
-        String token = authorization.substring(7).trim();
-
-        if (token.isBlank()) return false;
-
-        Long expiry = adminSessions.get(token);
-
-        if (expiry == null) return false;
-
-        if (System.currentTimeMillis() > expiry) {
-            adminSessions.remove(token);
-            return false;
-        }
-
-        return true;
-    }
-
-    // ADMIN: GET ALL STUDENT REQUESTS
-    private static void handleAdminRequests(HttpExchange exchange)
-            throws IOException {
-
-        addCorsHeaders(exchange);
-
-        if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
-            exchange.sendResponseHeaders(204, -1);
-            return;
-        }
-
-        if (!exchange.getRequestMethod().equalsIgnoreCase("GET")) {
-            sendResponse(exchange, 405, false, "Method not allowed");
-            return;
-        }
-
-        if (!isAdmin(exchange)) {
-            sendResponse(exchange, 401, false, "Unauthorized admin access");
             return;
         }
 
         try {
             List<Map<String, Object>> requests =
-                notesService.getAllRequests();
+                notesService.getCommunityRequests();
 
             StringBuilder json = new StringBuilder();
-
             json.append("{\"success\":true,\"requests\":[");
 
             boolean first = true;
@@ -992,8 +790,6 @@ public class Main {
                     .append("\"requestId\":").append(request.get("requestId")).append(",")
                     .append("\"studentName\":\"")
                     .append(escapeJson(String.valueOf(request.get("studentName")))).append("\",")
-                    .append("\"email\":\"")
-                    .append(escapeJson(String.valueOf(request.get("email")))).append("\",")
                     .append("\"subject\":\"")
                     .append(escapeJson(String.valueOf(request.get("subject")))).append("\",")
                     .append("\"unitNumber\":").append(request.get("unitNumber")).append(",")
@@ -1004,27 +800,31 @@ public class Main {
                     .append("\"status\":\"")
                     .append(escapeJson(String.valueOf(request.get("status")))).append("\",")
                     .append("\"requestedAt\":\"")
-                    .append(escapeJson(String.valueOf(request.get("requestedAt"))))
+                    .append(escapeJson(String.valueOf(request.get("requestedAt")))).append("\",")
+                    .append("\"fulfilledNoteId\":")
+                    .append(request.get("fulfilledNoteId") == null
+                        ? "null" : request.get("fulfilledNoteId").toString()).append(",")
+                    .append("\"fulfilledNoteTitle\":\"")
+                    .append(escapeJson(String.valueOf(request.get("fulfilledNoteTitle")))).append("\",")
+                    .append("\"fulfilledBy\":\"")
+                    .append(escapeJson(String.valueOf(request.get("fulfilledBy"))))
                     .append("\"}");
 
                 first = false;
             }
 
             json.append("]}");
-
             sendJson(exchange, 200, json.toString());
-
-            System.out.println("Admin loaded all student requests.");
 
         } catch (Exception e) {
             e.printStackTrace();
             sendResponse(exchange, 500, false,
-                "Unable to load admin requests");
+                "Unable to load community requests");
         }
     }
 
-    // ADMIN: UPDATE REQUEST STATUS
-    private static void handleAdminUpdateStatus(HttpExchange exchange)
+    // COMMUNITY: UPLOAD NOTES AND FULFIL A REQUEST
+    private static void handleFulfillRequest(HttpExchange exchange)
             throws IOException {
 
         addCorsHeaders(exchange);
@@ -1039,57 +839,170 @@ public class Main {
             return;
         }
 
-        if (!isAdmin(exchange)) {
-            sendResponse(exchange, 401, false, "Unauthorized admin access");
-            return;
-        }
+        Path savedFile = null;
 
         try {
-            Map<String, String> data = readFormData(exchange);
+            String contentType =
+                exchange.getRequestHeaders().getFirst("Content-Type");
 
-            String requestIdText = data.get("requestId");
-            String status = data.get("status");
-
-            if (requestIdText == null || requestIdText.isBlank() ||
-                status == null || status.isBlank()) {
-
+            if (contentType == null ||
+                !contentType.toLowerCase().startsWith("multipart/form-data")) {
                 sendResponse(exchange, 400, false,
-                    "Request ID and status are required");
+                    "Multipart form data required");
+                return;
+            }
+
+            Matcher boundaryMatcher =
+                Pattern.compile("boundary=(?:\"([^\"]+)\"|([^;]+))")
+                    .matcher(contentType);
+
+            if (!boundaryMatcher.find()) {
+                sendResponse(exchange, 400, false,
+                    "Upload boundary missing");
+                return;
+            }
+
+            String boundary = boundaryMatcher.group(1) != null
+                ? boundaryMatcher.group(1)
+                : boundaryMatcher.group(2).trim();
+
+            byte[] body;
+            try (InputStream input = exchange.getRequestBody()) {
+                body = input.readNBytes(MAX_FILE_SIZE + 1024 * 1024 + 1);
+            }
+
+            if (body.length > MAX_FILE_SIZE + 1024 * 1024) {
+                sendResponse(exchange, 413, false,
+                    "Upload request is too large");
+                return;
+            }
+
+            Map<String, String> fields = new HashMap<>();
+            byte[] pdfBytes = null;
+
+            String bodyText = new String(body, StandardCharsets.ISO_8859_1);
+            String[] parts = bodyText.split(
+                Pattern.quote("--" + boundary)
+            );
+
+            for (String part : parts) {
+                if (part.equals("--") || part.isBlank()) continue;
+
+                if (part.startsWith("\r\n")) {
+                    part = part.substring(2);
+                }
+                if (part.endsWith("\r\n")) {
+                    part = part.substring(0, part.length() - 2);
+                }
+
+                int headerEnd = part.indexOf("\r\n\r\n");
+                if (headerEnd < 0) continue;
+
+                String headers = part.substring(0, headerEnd);
+                String value = part.substring(headerEnd + 4);
+
+                Matcher nameMatcher = Pattern.compile(
+                    "name=\"([^\"]+)\""
+                ).matcher(headers);
+                if (!nameMatcher.find()) continue;
+
+                String fieldName = nameMatcher.group(1);
+
+                if (headers.contains("filename=\"")) {
+                    Matcher fileMatcher = Pattern.compile(
+                        "filename=\"([^\"]*)\""
+                    ).matcher(headers);
+
+                    if (fileMatcher.find()) {
+                        String filename = fileMatcher.group(1);
+                        if (!filename.toLowerCase().endsWith(".pdf")) {
+                            sendResponse(exchange, 400, false,
+                                "Only PDF files are allowed");
+                            return;
+                        }
+                        pdfBytes = value.getBytes(StandardCharsets.ISO_8859_1);
+                    }
+                } else {
+                    fields.put(fieldName, value);
+                }
+            }
+
+            String requestIdText = fields.get("requestId");
+            String title = fields.get("title");
+            String subject = fields.get("subject");
+            String unitText = fields.get("unitNumber");
+            String email = fields.get("email");
+
+            if (requestIdText == null || title == null || title.isBlank() ||
+                subject == null || subject.isBlank() || unitText == null ||
+                email == null || email.isBlank() || pdfBytes == null) {
+                sendResponse(exchange, 400, false,
+                    "Request ID, title, subject, unit, email and PDF are required");
+                return;
+            }
+
+            if (pdfBytes.length == 0 || pdfBytes.length > MAX_FILE_SIZE) {
+                sendResponse(exchange, 400, false,
+                    "PDF must be between 1 byte and 10 MB");
+                return;
+            }
+
+            String signature = new String(
+                pdfBytes, 0, Math.min(5, pdfBytes.length),
+                StandardCharsets.ISO_8859_1
+            );
+            if (!signature.equals("%PDF-")) {
+                sendResponse(exchange, 400, false, "Invalid PDF file");
                 return;
             }
 
             int requestId = Integer.parseInt(requestIdText);
+            int unitNumber = Integer.parseInt(unitText);
 
-            if (requestId <= 0) {
-                sendResponse(exchange, 400, false, "Invalid request ID");
+            if (requestId <= 0 || unitNumber < 1 || unitNumber > 5) {
+                sendResponse(exchange, 400, false,
+                    "Invalid request ID or unit number");
                 return;
             }
 
-            if (!status.equals("Pending") &&
-                !status.equals("Approved") &&
-                !status.equals("Completed")) {
-
-                sendResponse(exchange, 400, false, "Invalid status");
+            int studentId = service.getStudentId(email.trim());
+            if (studentId == -1) {
+                sendResponse(exchange, 404, false, "Student not found");
                 return;
             }
 
-            boolean updated =
-                notesService.updateRequestStatus(requestId, status);
+            Files.createDirectories(UPLOAD_DIR);
+            String storedFilename = UUID.randomUUID().toString() + ".pdf";
+            savedFile = UPLOAD_DIR.resolve(storedFilename);
+            Files.write(savedFile, pdfBytes);
 
-            if (updated) {
+            Notes note = new Notes(
+                title.trim(), subject.trim(), unitNumber,
+                savedFile.toString(), studentId
+            );
+
+            boolean fulfilled = notesService.fulfillRequest(requestId, note);
+
+            if (fulfilled) {
                 sendResponse(exchange, 200, true,
-                    "Request status updated successfully!");
+                    "Notes uploaded and request fulfilled successfully!");
             } else {
-                sendResponse(exchange, 404, false,
-                    "Request not found or status update failed");
+                Files.deleteIfExists(savedFile);
+                savedFile = null;
+                sendResponse(exchange, 409, false,
+                    "Request could not be fulfilled. It may already be fulfilled, unavailable, or your own request.");
             }
 
         } catch (NumberFormatException e) {
-            sendResponse(exchange, 400, false, "Invalid request ID");
+            sendResponse(exchange, 400, false,
+                "Invalid request ID or unit number");
         } catch (Exception e) {
+            if (savedFile != null) {
+                Files.deleteIfExists(savedFile);
+            }
             e.printStackTrace();
             sendResponse(exchange, 500, false,
-                "Unable to update request status");
+                "Unable to fulfil request");
         }
     }
 

@@ -13,30 +13,25 @@ NoteNest is a web-based Student Notes Sharing and Management System that helps s
 - View My Uploads
 - Bookmark Important Notes
 - View Syllabus
-- Request Study Notes
-
-### Admin Features
-
-- Separate Admin Login
-- Admin Dashboard
-- View Student Requests
-- Approve or Reject Requests
-- Manage Note Requests
+- Request Missing Study Notes
+- View Community Requests
+- Fulfil Other Students' Requests by Uploading PDFs
+- Track Request Fulfilment Status
 
 ## 🛠️ Technologies Used
 
-| Technology | Purpose                |
-| ---------- | ---------------------- |
-| HTML       | Frontend Structure     |
-| CSS        | Styling                |
+| Technology | Purpose |
+|---|---|
+| HTML | Frontend Structure |
+| CSS | Styling |
 | JavaScript | Frontend Functionality |
-| Java       | Backend                |
-| MySQL      | Database               |
-| JDBC       | Database Connectivity  |
+| Java | Backend |
+| MySQL | Database |
+| JDBC | Database Connectivity |
 
 ## 📂 Project Structure
 
-text
+```text
 NoteNest/
 │
 ├── src/
@@ -60,13 +55,13 @@ NoteNest/
 │   ├── my-uploads.html
 │   ├── syllabus.html
 │   ├── request-notes.html
-│   ├── admin-login.html
-│   └── admin-dashboard.html
+│   ├── script.js
+│   └── style.css
 │
 ├── uploads/
 ├── out/
 └── README.md
-
+```
 
 ## ⚙️ Requirements
 
@@ -83,22 +78,22 @@ NoteNest/
 3. Configure database credentials in `DatabaseConnection.java`.
 4. Compile the Java source files:
 
-bash
+```bash
 javac --add-modules jdk.httpserver -cp "lib/mysql-connector-j.jar" -d out src/*.java
-
+```
 
 5. Start the backend:
 
-bash
+```bash
 java --add-modules jdk.httpserver -cp "out;lib/mysql-connector-j.jar" Main
+```
 
-
-6. Open the `frontend/index.html` file using VS Code Live Server.
+6. Open `frontend/index.html` using VS Code Live Server.
 7. Register or log in to access NoteNest.
 
 ## 🎯 Project Goal
 
-The main goal of NoteNest is to make academic resource sharing easier, faster, and more organized for students.
+The main goal of NoteNest is to make academic resource sharing easier, faster, and more organized for students through a common platform.
 
 ## 👨‍💻 Developed By
 
